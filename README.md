@@ -1,90 +1,75 @@
+<div align="center">
 
-![Logo](https://github.com/JuanDiegoCastellanos/hexal_manager/blob/main/banner.png)
+<img src="banner.png" alt="Hexal Manager" width="640">
 
+# Hexal Manager
 
-##
-| [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](https://choosealicense.com/licenses/mit/) | ![GitHub commit activity (branch)](https://img.shields.io/github/commit-activity/t/JuanDiegoCastellanos/hexal_manager/main) |  ![Static Badge](https://img.shields.io/badge/go-main_language-blue) | ![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/JuanDiegoCastellanos/hexal_manager) | ![GitHub Tag](https://img.shields.io/github/v/tag/JuanDiegoCastellanos/hexal_manager) | ![GitHub Release](https://img.shields.io/github/v/release/JuanDiegoCastellanos/hexal_manager)  | ![GitHub Repo stars](https://img.shields.io/github/stars/JuanDiegoCastellanos/hexal_manager?style=flat-square)  |
-|--------------|--------------|--------------|--------------|--------------|--------------|--------------|
+**Administración de propiedad horizontal**: conjuntos, cartera, pagos, comunicados, PQRS, reservas y portería.
+Un producto de **HexalSoft** · Colombia (Ley 675 de 2001).
 
+[![CI](https://github.com/JuanDiegoCastellanos/hexal_manager/actions/workflows/ci.yml/badge.svg)](https://github.com/JuanDiegoCastellanos/hexal_manager/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
+![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white)
+![Licencia](https://img.shields.io/badge/licencia-MIT-green)
 
-## Appendix
+</div>
 
-This is the backend layer of hexal manager system, hexal manager is a enterprise software to manage all the things about residential management, things like issues, tasks, incidents, meets, notes and everything that someone wants to manage with this software are possible 
+---
 
+> 🚧 **En reconstrucción (v1).** El código de 2024 quedó en el tag
+> [`legacy-2024`](https://github.com/JuanDiegoCastellanos/hexal_manager/tree/legacy-2024).
+> El análisis está en [`docs/01-ANALISIS.md`](docs/01-ANALISIS.md) y la hoja de ruta en [`docs/02-PLAN.md`](docs/02-PLAN.md).
 
-## Features
+## Stack
 
-- Concurrency
-- Mutex/ RWLock and RWUnlock
-- Multiple persistence drivers
-- Highly available services  
-- Clean Architecture
-- SQLC techniques
-- Myslq, Postgresql and MongoDB
-- Microservices
-- Docker
+| | |
+|---|---|
+| API | Go 1.26 · chi · contrato [OpenAPI 3.1](api/openapi.yaml) |
+| Datos | PostgreSQL 18 con Row Level Security · pgx · sqlc · goose |
+| Caché | Valkey |
+| Jobs | River (sobre Postgres) |
+| Archivos | S3 (MinIO / Cloudflare R2) |
+| Observabilidad | slog JSON · OpenTelemetry |
+| Producción | Distroless · Cloudflare Tunnel · GitHub Actions |
 
+Las decisiones y sus porqués están en [`docs/adr/`](docs/adr/).
 
-## Dependecies
-- require
-- fake "only for tests"
-- testify
-- lib/pq
-- net
-- encoding/json
-- gin
-- gorilla/websocket
-- gorilla/mux
-## Deployment
+## Desarrollo
 
-To deploy this project run
+Requisitos: **Docker** y **make**. Go es opcional: sin él, todo corre dentro de `golang:1.26`.
 
-1- First download all the dependecies:
 ```bash
-  go mod download
-```
-2- Compile the app:
-```bash
-  go build main.go
-```
-3- Run the app:
-```bash
-  ./hexal_manager
+make infra   # Postgres, Valkey, MinIO, Mailpit, Gotenberg
+make run     # API en http://localhost:8081
+make test    # vet + pruebas con -race (incluye integración con Postgres)
+make lint    # golangci-lint (con gosec)
+make vuln    # govulncheck
+make ayuda   # todos los objetivos
 ```
 
-And always make sure about the dependecies version, sometimes one project might fail because of a deprecated dependency.
-## API Reference
-I am going to show you just 2 enpoints to consume the API.
-#### Get all issues
+| Servicio | URL local |
+|---|---|
+| API | http://localhost:8081/healthz · `/readyz` |
+| Mailpit (correos) | http://localhost:8035 |
+| MinIO (consola) | http://localhost:9041 |
+| Postgres | `localhost:5452` (roles `hexal_owner` / `hexal_app`) |
 
-```http
-  GET /api/${company_name}/${project}/issues
+## Estructura
+
+```
+api/openapi.yaml          contrato de la API (fuente de verdad)
+cmd/api/                  arranque: aquí se cablea todo
+internal/platform/        transversal: config, db, cache, web, telemetria
+internal/modules/         módulos de negocio (desde la fase 1)
+deploy/                   scripts de infraestructura
+docs/                     análisis, plan y ADRs
 ```
 
-| Parameter | Type     | Description                |
-| :-------- | :------- | :------------------------- |
-| `x-token` | `string` | **Required**. Your Auth token |
-| `company_name` | `string` | **Required**. Name of the company or enterprise |
-| `project` | `string` | **Required**. It is required to give a project |
+## Seguridad
 
+Ver [SECURITY.md](SECURITY.md). Las vulnerabilidades se reportan en privado, nunca en un issue público.
 
-#### Get issue
+## Licencia
 
-```http
-  GET  /api/${company_name}/${project}/issues/${id}
-```
-
-| Parameter | Type     | Description                       |
-| :-------- | :------- | :-------------------------------- |
-| `x-token` | `string` | **Required**. Your Auth token |
-| `company_name` | `string` | **Required**. Name of the company or enterprise |
-| `project` | `string` | **Required**. It is required to give a project |
-| `id`      | `string` | **Required**. Id of issue to fetch |
-
-
-
-
-## Support
-
-For support, email juandiego.castellanosjerez@gmail.com
-
+[MIT](LICENSE) © Juan Diego Castellanos · HexalSoft

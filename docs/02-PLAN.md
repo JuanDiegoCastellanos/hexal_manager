@@ -45,7 +45,7 @@
 | Correo | `go-mail` + SMTP transaccional (Resend / Amazon SES) | Mismo patrón que GuauGo. |
 | PDFs | Plantillas HTML → **Gotenberg** (Chromium headless en contenedor) | Recibos y paz y salvo bonitos sin pelear con librerías PDF. |
 | Validación | Validación del contrato OpenAPI + reglas de dominio en Go | Doble barrera. |
-| Config | Variables de entorno tipadas (`caarlos0/env`) + validación al arrancar | *Fail fast*. |
+| Config | Variables de entorno leídas con la librería estándar + validación al arrancar (todos los errores juntos) | *Fail fast*, cero dependencias. Igual que GuauGo. |
 | Logs | **`log/slog`** JSON con `request_id`, `tenant_id`, `user_id` | Estándar de la librería, cero dependencias. |
 | Telemetría | **OpenTelemetry** (trazas + métricas) → Grafana (Tempo, Prometheus, Loki) o Grafana Cloud free | Ver p95 por endpoint y queries lentas. |
 | Errores | **Sentry** (o GlitchTip self-host) | Alertas con stack trace. |
@@ -123,7 +123,7 @@ Regla: **un módulo no importa los internos de otro.** Se comunican por interfac
 | Arranque en frío | < 1 s |
 | Memoria en reposo | < 60 MB |
 | Throughput (1 vCPU) | > 1.500 req/s en lecturas cacheables |
-| Imagen Docker | < 30 MB |
+| Imagen Docker (comprimida) | < 30 MB · **fase 0: 9,7 MB** |
 
 Cómo se logra:
 - sqlc + pgx (sin reflexión), pool de conexiones ajustado e **índices compuestos que empiezan por `copropiedad_id`**.
@@ -183,13 +183,15 @@ flowchart LR
 
 > Estimación para un desarrollador con Claude como copiloto. Cada fase termina con algo **desplegado y demostrable**.
 
-### Fase 0 · Cimientos (semana 1)
-- [ ] Tag `legacy-2024` sobre `main`; rama `v1` limpia.
-- [ ] Módulo `github.com/JuanDiegoCastellanos/hexal_manager` (o el nombre final), Go 1.26.
-- [ ] Estructura de carpetas, Makefile, `compose.dev.yml` (Postgres, Valkey, MinIO, Gotenberg, Mailpit).
-- [ ] CI: lint, test, govulncheck, gitleaks, Trivy, build de imagen.
-- [ ] `platform/`: config, slog, OTel, pool pgx, servidor HTTP con timeouts, `/healthz` y `/readyz`, errores RFC 9457 (`application/problem+json`).
-- [ ] ADRs (registros de decisiones) en `docs/adr/`.
+### Fase 0 · Cimientos (semana 1) ✅ 10-dic-2026
+- [x] Tag `legacy-2024` sobre `main`. Se trabaja en ramas por fase (`fase-0/cimientos`…) con PR a `main`.
+- [x] Módulo `github.com/JuanDiegoCastellanos/hexal_manager`, Go 1.26.
+- [x] Estructura de carpetas, Makefile (funciona sin Go local, vía Docker), `compose.dev.yml` (Postgres 18, Valkey 8, MinIO, Gotenberg, Mailpit).
+- [x] CI: gofmt, vet, pruebas con `-race` e integración con Postgres, golangci-lint + gosec, govulncheck, gitleaks, Trivy (código e imagen). Acciones fijadas por SHA. Dependabot.
+- [x] `platform/`: config validada, slog JSON con `trace_id`, OpenTelemetry opcional, pool pgx con `statement_timeout`, migraciones goose embebidas con lock, Valkey, servidor con timeouts y apagado ordenado, `/healthz` y `/readyz`, errores RFC 9457, cabeceras de seguridad, CORS con lista blanca, límite de cuerpo, request ID.
+- [x] Dos roles de Postgres (`hexal_owner` migra, `hexal_app` sin privilegios ni BYPASSRLS), verificados por prueba.
+- [x] Imagen distroless `nonroot` con HEALTHCHECK sin shell.
+- [x] `api/openapi.yaml` inicial y ADRs 0001–0004 en `docs/adr/`.
 
 ### Fase 1 · Identidad y tenant (semanas 2–3)
 - [ ] Esquema: `organizaciones`, `copropiedades`, `usuarios`, `personas`, `membresias(rol)`, `sesiones`, `auditoria`.

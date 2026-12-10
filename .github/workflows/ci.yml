@@ -1,0 +1,122 @@
+# CI: nada entra a main sin pasar por aquí.
+#
+# Cada acción de terceros va fijada a un SHA (el comentario dice la versión):
+# un tag se puede mover, un SHA no. Dependabot los mantiene al día.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: vet · pruebas · cobertura
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: hexal
+          POSTGRES_USER: hexal_owner
+          POSTGRES_PASSWORD: owner-ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hexal_owner -d hexal"
+          --health-interval 2s --health-retries 30
+    env:
+      HEXAL_TEST_DATABASE_URL: postgres://hexal_app:app-ci@localhost:5432/hexal?sslmode=disable
+      HEXAL_TEST_DATABASE_URL_MIGRACIONES: postgres://hexal_owner:owner-ci@localhost:5432/hexal?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Crear el rol hexal_app (igual que en desarrollo)
+        env:
+          PGHOST: localhost
+          PGPASSWORD: owner-ci
+          POSTGRES_USER: hexal_owner
+          POSTGRES_DB: hexal
+          HEXAL_APP_CLAVE: app-ci
+        run: sh deploy/postgres/roles.sh
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; echo "Corre 'make fmt'"; exit 1; }
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go test -race -count=1 -coverprofile=coverage.out ./...
+      - run: go tool cover -func=coverage.out | tail -1
+
+  lint:
+    name: golangci-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+
+  seguridad:
+    name: govulncheck · gitleaks · trivy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks revisa toda la historia
+          persist-credentials: false
+      - name: govulncheck (dependencias y stdlib)
+        uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
+        with:
+          go-version-file: go.mod
+      - name: gitleaks (secretos en el código o la historia)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: trivy (dependencias, Dockerfile y configuración)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+
+  imagen:
+    name: imagen Docker · escaneo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: prod
+          load: true
+          push: false
+          tags: hexal-api:ci
+          build-args: VERSION=ci-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: trivy (imagen)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: hexal-api:ci
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
