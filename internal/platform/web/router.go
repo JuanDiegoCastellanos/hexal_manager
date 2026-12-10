@@ -36,12 +36,14 @@ func Router(o Opciones, montar func(v1 chi.Router)) http.Handler {
 	r.Use(recuperar)
 	r.Use(cabecerasSeguras(o.HSTS))
 	r.Use(cors(o.OrigenesCORS))
+	// Global y no en /v1: chi se salta los middlewares de un subrouter sin
+	// rutas, y una protección no puede depender de que existan rutas.
+	r.Use(limitarCuerpo(o.MaxCuerpo))
 
 	r.Get("/healthz", vivo(o.Version))
 	r.Get("/readyz", listo(o.Version, o.Dependencias))
 
 	r.Route("/v1", func(v1 chi.Router) {
-		v1.Use(limitarCuerpo(o.MaxCuerpo))
 		v1.Use(tope(o.TopePeticion))
 		montar(v1)
 	})

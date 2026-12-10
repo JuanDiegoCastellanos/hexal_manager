@@ -24,7 +24,7 @@ else
 GO = $(DEV_ENV) $(TEST_ENV) go
 endif
 
-.PHONY: ayuda infra infra-down infra-reset run test test-unit cobertura lint vuln fmt build imagen
+.PHONY: ayuda infra infra-down infra-reset run test test-unit cobertura lint vuln fmt build imagen e2e e2e-up e2e-down e2e-deps
 
 ayuda:            ## Lista los objetivos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -68,3 +68,19 @@ build:            ## Binario local en ./bin/api
 
 imagen:           ## Imagen de producción local
 	docker build --target prod --build-arg VERSION=local -t hexal-api:local .
+
+# --- E2E (Playwright, caja negra contra la imagen de producción) ---
+E2E = docker compose -f $(CURDIR)/compose.e2e.yml
+
+e2e-deps:         ## Instala las dependencias de Playwright (npm ci, sin scripts)
+	cd e2e && npm ci --no-audit --no-fund
+
+e2e-up:           ## Levanta la imagen de producción en http://127.0.0.1:8095
+	$(E2E) up -d --build --wait
+
+e2e-down:         ## Apaga y borra el entorno E2E
+	$(E2E) down -v
+
+e2e: e2e-up       ## Pruebas Playwright; si fallan, deja los logs de la API en e2e/api.log
+	cd e2e && npx playwright test || { $(E2E) logs api > api.log 2>&1; $(E2E) down -v; exit 1; }
+	$(E2E) down -v

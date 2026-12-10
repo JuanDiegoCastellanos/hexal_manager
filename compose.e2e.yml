@@ -1,0 +1,55 @@
+# Entorno para las pruebas E2E (Playwright): la MISMA imagen que va a
+# producción, en modo prod, con su propia base efímera.
+#
+#   make e2e   → construye, levanta, corre Playwright y apaga
+#
+# Postgres y Valkey no publican puertos: solo la API es alcanzable desde fuera,
+# como en producción. La base vive en tmpfs: cada corrida empieza de cero.
+# Las contraseñas son solo para estas pruebas.
+name: hexal-e2e
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: hexal
+      POSTGRES_USER: hexal_owner
+      POSTGRES_PASSWORD: owner-e2e
+      HEXAL_APP_CLAVE: app-e2e
+    tmpfs: [/var/lib/postgresql]
+    volumes:
+      - ./deploy/postgres/roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hexal_owner -d hexal"]
+      interval: 2s
+      retries: 30
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--requirepass", "valkey-e2e", "--save", ""]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-a", "valkey-e2e", "--no-auth-warning", "ping"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      target: prod
+      args: { VERSION: e2e }
+    environment:
+      ENTORNO: prod
+      PUERTO: "8080"
+      NIVEL_LOG: info
+      URL_PUBLICA: https://app.hexal.test
+      ORIGENES_CORS: https://app.hexal.test
+      DATABASE_URL: postgres://hexal_app:app-e2e@postgres:5432/hexal?sslmode=disable
+      DATABASE_URL_MIGRACIONES: postgres://hexal_owner:owner-e2e@postgres:5432/hexal?sslmode=disable
+      VALKEY_URL: redis://:valkey-e2e@valkey:6379/0
+    ports: ["127.0.0.1:8095:8080"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      valkey: { condition: service_healthy }
