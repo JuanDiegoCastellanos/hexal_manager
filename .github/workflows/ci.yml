@@ -139,6 +139,11 @@ jobs:
       - name: Tipos
         working-directory: e2e
         run: npx tsc --noEmit
+      - name: Contraseñas aleatorias para esta corrida
+        run: |
+          for v in E2E_CLAVE_OWNER E2E_CLAVE_APP E2E_CLAVE_VALKEY; do
+            c=$(openssl rand -hex 16); echo "::add-mask::$c"; echo "$v=$c" >> "$GITHUB_ENV"
+          done
       - name: Levantar la imagen de producción
         run: docker compose -f compose.e2e.yml up -d --build --wait
       - name: Playwright

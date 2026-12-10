@@ -5,7 +5,8 @@
 #
 # Postgres y Valkey no publican puertos: solo la API es alcanzable desde fuera,
 # como en producción. La base vive en tmpfs: cada corrida empieza de cero.
-# Las contraseñas son solo para estas pruebas.
+# Sin contraseñas en el repo: `make e2e` (y el CI) generan unas aleatorias en
+# cada corrida, y sin ellas el compose se niega a arrancar.
 name: hexal-e2e
 
 services:
@@ -14,8 +15,8 @@ services:
     environment:
       POSTGRES_DB: hexal
       POSTGRES_USER: hexal_owner
-      POSTGRES_PASSWORD: owner-e2e
-      HEXAL_APP_CLAVE: app-e2e
+      POSTGRES_PASSWORD: ${E2E_CLAVE_OWNER:?genéralas con make e2e}
+      HEXAL_APP_CLAVE: ${E2E_CLAVE_APP:?genéralas con make e2e}
     tmpfs: [/var/lib/postgresql]
     volumes:
       - ./deploy/postgres/roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
@@ -26,9 +27,9 @@ services:
 
   valkey:
     image: valkey/valkey:8-alpine
-    command: ["valkey-server", "--requirepass", "valkey-e2e", "--save", ""]
+    command: ["valkey-server", "--requirepass", "${E2E_CLAVE_VALKEY:?genéralas con make e2e}", "--save", ""]
     healthcheck:
-      test: ["CMD", "valkey-cli", "-a", "valkey-e2e", "--no-auth-warning", "ping"]
+      test: ["CMD", "valkey-cli", "-a", "${E2E_CLAVE_VALKEY}", "--no-auth-warning", "ping"]
       interval: 2s
       retries: 30
 
@@ -43,9 +44,9 @@ services:
       NIVEL_LOG: info
       URL_PUBLICA: https://app.hexal.test
       ORIGENES_CORS: https://app.hexal.test
-      DATABASE_URL: postgres://hexal_app:app-e2e@postgres:5432/hexal?sslmode=disable
-      DATABASE_URL_MIGRACIONES: postgres://hexal_owner:owner-e2e@postgres:5432/hexal?sslmode=disable
-      VALKEY_URL: redis://:valkey-e2e@valkey:6379/0
+      DATABASE_URL: postgres://hexal_app:${E2E_CLAVE_APP}@postgres:5432/hexal?sslmode=disable
+      DATABASE_URL_MIGRACIONES: postgres://hexal_owner:${E2E_CLAVE_OWNER}@postgres:5432/hexal?sslmode=disable
+      VALKEY_URL: redis://:${E2E_CLAVE_VALKEY}@valkey:6379/0
     ports: ["127.0.0.1:8095:8080"]
     read_only: true
     cap_drop: [ALL]

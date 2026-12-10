@@ -71,6 +71,13 @@ imagen:           ## Imagen de producción local
 
 # --- E2E (Playwright, caja negra contra la imagen de producción) ---
 E2E = docker compose -f $(CURDIR)/compose.e2e.yml
+# Contraseñas aleatorias por corrida (hex: sin caracteres que rompan una URL).
+ifndef E2E_CLAVE_OWNER
+E2E_CLAVE_OWNER := $(shell od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+E2E_CLAVE_APP := $(shell od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+E2E_CLAVE_VALKEY := $(shell od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+endif
+export E2E_CLAVE_OWNER E2E_CLAVE_APP E2E_CLAVE_VALKEY
 
 e2e-deps:         ## Instala las dependencias de Playwright (npm ci, sin scripts)
 	cd e2e && npm ci --no-audit --no-fund
