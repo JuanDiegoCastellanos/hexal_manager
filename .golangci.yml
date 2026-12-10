@@ -1,0 +1,15 @@
+version: "2"
+
+linters:
+  # Los de siempre (errcheck, govet, staticcheck, unused, ineffassign) más estos:
+  enable:
+    - bodyclose
+    - gosec
+    - errorlint
+    - contextcheck
+    - noctx
+    - sqlclosecheck
+    - rowserrcheck
+  exclusions:
+    # `defer x.Close()` sin revisar el error es el patrón estándar en Go.
+    presets: [std-error-handling]

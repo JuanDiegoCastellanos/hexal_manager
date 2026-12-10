@@ -1,0 +1,110 @@
+openapi: 3.1.0
+info:
+  title: Hexal Manager API
+  version: 0.1.0
+  summary: Administración de propiedad horizontal (HexalSoft)
+  description: |
+    Contrato de la API. Es la fuente de verdad: a partir de la fase 1 se generan
+    desde aquí los tipos y el servidor Go (oapi-codegen) y el SDK TypeScript del
+    frontend. Un endpoint que no está aquí no existe.
+
+    Convenciones:
+    - Rutas de negocio bajo `/v1`. Identificadores UUIDv7.
+    - Dinero en centavos (`integer`), fechas en RFC 3339 UTC.
+    - Errores siempre como `application/problem+json` (RFC 9457).
+    - Paginación por cursor (`?cursor=…&limite=…`), nunca por offset.
+    - Cada operación declara su permiso en `x-permiso`.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8081
+    description: Desarrollo local
+tags:
+  - name: plataforma
+    description: Salud del servicio
+
+paths:
+  /healthz:
+    get:
+      tags: [plataforma]
+      operationId: vivo
+      summary: El proceso responde (liveness)
+      description: No depende de nada externo. Lo usa Docker para reiniciar el contenedor.
+      x-permiso: publico
+      responses:
+        "200":
+          description: Vivo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vivo" }
+
+  /readyz:
+    get:
+      tags: [plataforma]
+      operationId: listo
+      summary: Puede atender tráfico (readiness)
+      description: Comprueba Postgres y Valkey en paralelo con un plazo de 2 s.
+      x-permiso: publico
+      responses:
+        "200":
+          description: Todas las dependencias responden
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Listo" }
+        "503":
+          description: Alguna dependencia está caída
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Listo" }
+
+components:
+  schemas:
+    Vivo:
+      type: object
+      required: [estado, version]
+      properties:
+        estado: { type: string, const: ok }
+        version: { type: string, examples: ["v0.1.0"] }
+
+    Listo:
+      type: object
+      required: [estado, version, dependencias]
+      properties:
+        estado: { type: string, enum: [ok, degradado] }
+        version: { type: string }
+        dependencias:
+          type: object
+          additionalProperties: { type: string, enum: [ok, caido] }
+          examples: [{ postgres: ok, valkey: ok }]
+
+    Problema:
+      description: Error estándar (RFC 9457).
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        requestId:
+          type: string
+          description: Compártelo con soporte para rastrear la petición.
+        errors:
+          type: array
+          items: { $ref: "#/components/schemas/CampoInvalido" }
+
+    CampoInvalido:
+      type: object
+      required: [field, message]
+      properties:
+        field: { type: string }
+        message: { type: string }
+
+  responses:
+    Problema:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }

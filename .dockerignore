@@ -1,0 +1,9 @@
+.git
+.github
+docs
+*.md
+banner.png
+bin
+tmp
+coverage.out
+compose*.yml
