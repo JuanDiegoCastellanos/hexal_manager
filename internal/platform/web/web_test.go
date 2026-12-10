@@ -196,6 +196,21 @@ func TestLimiteDeCuerpoYLecturaEstricta(t *testing.T) {
 	}
 }
 
+// El límite de cuerpo no puede depender de que existan rutas: chi ignora los
+// middlewares de un subrouter vacío (lo destapó la prueba E2E del 10-dic-2026).
+func TestLimiteDeCuerpoAplicaAunqueNoHayaRutas(t *testing.T) {
+	h := routerDePrueba(t, nil, nil) // /v1 sin rutas
+	grande := strings.Repeat("x", 100)
+	for _, ruta := range []string{"/v1/no-existe", "/no-existe", "/healthz"} {
+		t.Run(ruta, func(t *testing.T) {
+			w := pedir(h, http.MethodPost, ruta, grande, map[string]string{"Content-Type": "application/json"})
+			if w.Code != http.StatusRequestEntityTooLarge {
+				t.Fatalf("estado = %d, se esperaba 413", w.Code)
+			}
+		})
+	}
+}
+
 func TestTopeCancelaElContexto(t *testing.T) {
 	h := Router(Opciones{TopePeticion: 20 * time.Millisecond, MaxCuerpo: 1024}, func(v1 chi.Router) {
 		v1.Get("/lento", func(w http.ResponseWriter, r *http.Request) {

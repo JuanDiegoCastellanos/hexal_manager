@@ -44,6 +44,7 @@ make infra   # Postgres, Valkey, MinIO, Mailpit, Gotenberg
 make run     # API en http://localhost:8081
 make test    # vet + pruebas con -race (incluye integración con Postgres)
 make lint    # golangci-lint (con gosec)
+make e2e-deps && make e2e  # Playwright: ataques de caja negra contra la imagen de producción
 make vuln    # govulncheck
 make ayuda   # todos los objetivos
 ```
